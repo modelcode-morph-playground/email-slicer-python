@@ -208,14 +208,14 @@ def test_trims_mixed_whitespace_run():
 
 
 def test_keeps_characters_python_does_not_strip():
-    for other in ["\x00", "\x08", "\x0e", "\x1b", "\x7f", "᠎", "​", "⁠", "﻿"]:
+    for other in ["\x00", "\x08", "\x0e", "\x1b", "\x7f", "\u180e", "\u200b", "\u2060", "\ufeff"]:
         assert_success(f"{other}a@b{other}\n".encode("utf-8"), sliced(other + "a", "b" + other))
 
 
 def test_keeps_whitespace_inside_the_address():
     assert_success(
-        "a b @c d\u0085e f\n".encode("utf-8"),
-        sliced("a b ", "c d\u0085e f"),
+        "a b\u00a0@c\u2028d\u0085e f\n".encode("utf-8"),
+        sliced("a b\u00a0", "c\u2028d\u0085e f"),
     )
 
 
