@@ -1,9 +1,11 @@
 package io.github.avimax37.emailslicer;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static io.github.avimax37.emailslicer.CliOutput.EOL;
+import static io.github.avimax37.emailslicer.CliOutput.PROMPT;
+import static io.github.avimax37.emailslicer.CliOutput.assertResult;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.avimax37.emailslicer.CliOutput.Result;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -20,16 +22,11 @@ import org.junit.jupiter.api.Test;
  */
 class CliIT {
 
-    private static final String EOL = System.lineSeparator();
-    private static final String PROMPT = "Please enter your Email Id:" + EOL;
-
     @Test
     void printsUsernameAndDomain() throws Exception {
         Result result = launch("avimax37@gmail.com\n");
 
-        assertResult(result, 0, PROMPT
-                + "Your username is:  avimax37" + EOL
-                + "Your domain is:  gmail.com" + EOL, "");
+        assertResult(result, 0, CliOutput.split("avimax37", "gmail.com"), "");
     }
 
     @Test
@@ -50,21 +47,14 @@ class CliIT {
     void readsAndWritesUtf8UnderTheCLocale() throws Exception {
         Result result = launch("josé@exämple.com\n");
 
-        assertResult(result, 0, PROMPT
-                + "Your username is:  josé" + EOL
-                + "Your domain is:  exämple.com" + EOL, "");
+        assertResult(result, 0, CliOutput.split("josé", "exämple.com"), "");
     }
 
     @Test
     void ignoresCommandLineArguments() throws Exception {
         Result result = launch("a@b\n", "--help", "other@example.com");
 
-        assertResult(result, 0, PROMPT
-                + "Your username is:  a" + EOL
-                + "Your domain is:  b" + EOL, "");
-    }
-
-    private record Result(int exitCode, byte[] stdout, String stderr) {
+        assertResult(result, 0, CliOutput.split("a", "b"), "");
     }
 
     private static Result launch(String input, String... args)
@@ -97,12 +87,5 @@ class CliIT {
         } finally {
             process.destroyForcibly();
         }
-    }
-
-    private static void assertResult(Result result, int exitCode, String stdout, String stderr) {
-        assertEquals(stderr, result.stderr());
-        assertArrayEquals(stdout.getBytes(StandardCharsets.UTF_8), result.stdout(),
-                () -> "stdout was: " + new String(result.stdout(), StandardCharsets.UTF_8));
-        assertEquals(exitCode, result.exitCode());
     }
 }

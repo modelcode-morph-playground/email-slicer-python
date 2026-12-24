@@ -1,9 +1,13 @@
 package io.github.avimax37.emailslicer;
 
+import static io.github.avimax37.emailslicer.CliOutput.EOL;
+import static io.github.avimax37.emailslicer.CliOutput.PROMPT;
+import static io.github.avimax37.emailslicer.CliOutput.assertResult;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import io.github.avimax37.emailslicer.CliOutput.Result;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -27,8 +31,6 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class CliTest {
 
-    private static final String EOL = System.lineSeparator();
-    private static final String PROMPT = "Please enter your Email Id:" + EOL;
     private static final String INVALID_EMAIL = "Please enter a valid Email Id." + EOL;
 
     private static final String NO_INPUT_ERROR = "Error: no input (end of stream).";
@@ -232,9 +234,6 @@ class CliTest {
         };
     }
 
-    private record Result(int exitCode, byte[] stdout, String stderr) {
-    }
-
     private static Result run(InputStream in) {
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();
         ByteArrayOutputStream stderr = new ByteArrayOutputStream();
@@ -253,17 +252,7 @@ class CliTest {
     private static void assertSplit(byte[] input, String username, String domain) {
         Result result = run(new ByteArrayInputStream(input));
 
-        String expected = PROMPT
-                + "Your username is:  " + username + EOL
-                + "Your domain is:  " + domain + EOL;
-        assertResult(result, 0, expected, "");
-    }
-
-    private static void assertResult(Result result, int exitCode, String stdout, String stderr) {
-        assertArrayEquals(utf8(stdout), result.stdout(),
-                () -> "stdout was: " + new String(result.stdout(), StandardCharsets.UTF_8));
-        assertEquals(stderr, result.stderr());
-        assertEquals(exitCode, result.exitCode());
+        assertResult(result, 0, CliOutput.split(username, domain), "");
     }
 
     private static byte[] utf8(String text) {
