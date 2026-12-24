@@ -6,6 +6,7 @@ come from the specification's behaviour table and Design Decisions 4 and 5.
 Only the standard library is used, so pytest is the runner but not an import.
 """
 
+import contextlib
 import os
 import select
 import shutil
@@ -37,6 +38,7 @@ PYTHON_WHITESPACE = [
         0x3000,
     ]
 ]
+
 
 def sliced(username, domain):
     """The complete expected stdout for an address containing ``@``."""
@@ -73,6 +75,23 @@ def run_cli(stdin, args=(), locale=None):
         timeout=TIMEOUT,
     )
     return result.returncode, result.stdout, result.stderr
+
+
+@contextlib.contextmanager
+def interactive_process():
+    """Start the CLI with all three pipes open; always kill and reap it afterwards."""
+    process = subprocess.Popen(
+        command(),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=environment(),
+    )
+    try:
+        yield process
+    finally:
+        process.kill()
+        process.communicate()
 
 
 def assert_success(stdin, expected_stdout, **options):
@@ -142,33 +161,16 @@ def test_lone_carriage_return_is_kept():
 
 
 def test_exits_after_first_line_while_stdin_stays_open():
-    process = subprocess.Popen(
-        command(),
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        env=environment(),
-    )
-    try:
+    with interactive_process() as process:
         process.stdin.write(b"a@b\n")
         process.stdin.flush()
         code = process.wait(timeout=TIMEOUT)  # stdin is deliberately not closed
         stdout, stderr = process.stdout.read(), process.stderr.read()
         assert (code, stdout, stderr) == (0, sliced("a", "b"), b"")
-    finally:
-        process.kill()
-        process.communicate()
 
 
 def test_prompt_is_flushed_before_waiting_for_input():
-    process = subprocess.Popen(
-        command(),
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        env=environment(),
-    )
-    try:
+    with interactive_process() as process:
         seen = b""
         deadline = time.monotonic() + TIMEOUT
         while len(seen) < len(PROMPT):
@@ -181,9 +183,6 @@ def test_prompt_is_flushed_before_waiting_for_input():
         assert process.poll() is None, "the tool did not wait for input"
         rest, stderr = process.communicate(b"a@b\n", timeout=TIMEOUT)
         assert (process.returncode, seen + rest, stderr) == (0, sliced("a", "b"), b"")
-    finally:
-        process.kill()
-        process.communicate()
 
 
 def test_long_line_is_not_truncated():
