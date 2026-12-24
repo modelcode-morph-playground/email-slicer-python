@@ -51,8 +51,8 @@ public final class Cli {
      * @param out destination for the prompt and result
      * @param err destination for error messages
      * @return the process exit code: 0 on success (including an address without
-     *         {@code @}), 1 if there is no input, it is not valid UTF-8 or it
-     *         cannot be read
+     *         {@code @}), 1 if there is no input, it is not valid UTF-8, it
+     *         cannot be read, or the output cannot be written
      */
     static int run(InputStream in, PrintStream out, PrintStream err) {
         PrintStream console = new PrintStream(out, false, StandardCharsets.UTF_8);
@@ -80,7 +80,10 @@ public final class Cli {
         } else {
             console.println("Please enter a valid Email Id.");
         }
-        console.flush();
+        // PrintStream swallows write failures; checkError() flushes and reports them.
+        if (console.checkError()) {
+            return fail(err, "Error: could not write output.");
+        }
         return EXIT_OK;
     }
 

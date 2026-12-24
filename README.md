@@ -77,7 +77,7 @@ The address can also be piped in:
 echo "avimax37@gmail.com" | java -jar target/email-slicer.jar
 ```
 
-The tool reads only the first line of input and ignores command-line arguments. It exits with status `0` after printing a result, including for an address without `@`. It exits with status `1` and prints a message to standard error if there is no input, the input is not valid UTF-8, or it cannot be read.
+The tool reads only the first line of input and ignores command-line arguments. It exits with status `0` after printing a result, including for an address without `@`. It exits with status `1` and prints a message to standard error if there is no input, the input is not valid UTF-8, it cannot be read, or the output cannot be written.
 
 **Note for Windows:** input and output are always UTF-8. A console that uses a legacy code page can garble non-ASCII characters; switching it to UTF-8 (for example with `chcp 65001`) may help. ASCII addresses are not affected.
 

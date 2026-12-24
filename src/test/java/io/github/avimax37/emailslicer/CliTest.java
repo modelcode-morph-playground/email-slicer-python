@@ -9,6 +9,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
@@ -196,6 +197,24 @@ class CliTest {
         Result result = run(failingAfter("a@b"));
 
         assertResult(result, 1, PROMPT, "Error: could not read input: stream broke" + EOL);
+    }
+
+    @Test
+    void reportsFailureToWriteOutput() {
+        PrintStream brokenStdout = new PrintStream(new OutputStream() {
+            @Override
+            public void write(int b) throws IOException {
+                throw new IOException("disk full");
+            }
+        }, false, StandardCharsets.US_ASCII);
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exitCode = Cli.run(new ByteArrayInputStream(utf8("a@b\n")), brokenStdout,
+                buffered(stderr));
+
+        assertEquals(1, exitCode);
+        assertEquals("Error: could not write output." + EOL,
+                stderr.toString(StandardCharsets.UTF_8));
     }
 
     private static InputStream failingAfter(String text) {
