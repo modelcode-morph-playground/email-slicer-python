@@ -38,10 +38,6 @@ PYTHON_WHITESPACE = [
     ]
 ]
 
-# Every process run by these tests, so a runner can report what was observed.
-INVOCATIONS = []
-
-
 def sliced(username, domain):
     """The complete expected stdout for an address containing ``@``."""
     return (
@@ -68,12 +64,6 @@ def environment(locale=None):
     return env
 
 
-def record(stdin, args, code, stdout, stderr):
-    INVOCATIONS.append(
-        {"stdin": stdin, "args": list(args), "code": code, "stdout": stdout, "stderr": stderr}
-    )
-
-
 def run_cli(stdin, args=(), locale=None):
     result = subprocess.run(
         command(args),
@@ -82,7 +72,6 @@ def run_cli(stdin, args=(), locale=None):
         env=environment(locale),
         timeout=TIMEOUT,
     )
-    record(stdin, args, result.returncode, result.stdout, result.stderr)
     return result.returncode, result.stdout, result.stderr
 
 
@@ -165,7 +154,6 @@ def test_exits_after_first_line_while_stdin_stays_open():
         process.stdin.flush()
         code = process.wait(timeout=TIMEOUT)  # stdin is deliberately not closed
         stdout, stderr = process.stdout.read(), process.stderr.read()
-        record(b"a@b\n", (), code, stdout, stderr)
         assert (code, stdout, stderr) == (0, sliced("a", "b"), b"")
     finally:
         process.kill()
@@ -192,7 +180,6 @@ def test_prompt_is_flushed_before_waiting_for_input():
         assert seen == PROMPT
         assert process.poll() is None, "the tool did not wait for input"
         rest, stderr = process.communicate(b"a@b\n", timeout=TIMEOUT)
-        record(b"a@b\n", (), process.returncode, seen + rest, stderr)
         assert (process.returncode, seen + rest, stderr) == (0, sliced("a", "b"), b"")
     finally:
         process.kill()
