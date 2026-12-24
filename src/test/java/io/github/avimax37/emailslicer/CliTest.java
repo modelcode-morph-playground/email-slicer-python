@@ -118,11 +118,18 @@ class CliTest {
         assertResult(result, 1, PROMPT, UTF8_ERROR + EOL);
     }
 
+    static IntStream trimmedCodePoints() {
+        return Stream.of(
+                        IntStream.rangeClosed(0x0009, 0x000D),
+                        IntStream.rangeClosed(0x001C, 0x0020),
+                        IntStream.of(0x0085, 0x00A0, 0x1680),
+                        IntStream.rangeClosed(0x2000, 0x200A),
+                        IntStream.of(0x2028, 0x2029, 0x202F, 0x205F, 0x3000))
+                .flatMapToInt(range -> range);
+    }
+
     @ParameterizedTest(name = "U+{0}")
-    @ValueSource(ints = {
-        0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x001C, 0x001D, 0x001E, 0x001F, 0x0020,
-        0x0085, 0x00A0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006,
-        0x2007, 0x2008, 0x2009, 0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000})
+    @MethodSource("trimmedCodePoints")
     void trimsEveryWhitespaceCharacter(int codePoint) {
         String space = Character.toString(codePoint);
 
@@ -148,14 +155,7 @@ class CliTest {
 
     @Test
     void whitespaceSetIsExact() {
-        int[] expected = Stream.of(
-                        IntStream.rangeClosed(0x0009, 0x000D),
-                        IntStream.rangeClosed(0x001C, 0x0020),
-                        IntStream.of(0x0085, 0x00A0, 0x1680),
-                        IntStream.rangeClosed(0x2000, 0x200A),
-                        IntStream.of(0x2028, 0x2029, 0x202F, 0x205F, 0x3000))
-                .flatMapToInt(range -> range)
-                .toArray();
+        int[] expected = trimmedCodePoints().toArray();
 
         int[] actual = IntStream.rangeClosed(0, Character.MAX_CODE_POINT)
                 .filter(Cli::isWhitespace)
