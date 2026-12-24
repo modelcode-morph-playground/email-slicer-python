@@ -1,14 +1,15 @@
 <!-- TITLE -->
 
-# Email Slicer Using Python
+# Email Slicer Using Java
 
-Email Slicer is a simple tool where the email address is provided as an input and the application returns the username and the domain of the email address as an output. It makes use of the slicing operation in Python.
+Email Slicer is a simple command-line tool where the email address is provided as an input and the application returns the username and the domain of the email address as an output. It is written in Java 17 and makes use of the substring operation to slice the address.
 
 <!-- BUILT WITH -->
 
 ## Built With
 
-![Python][python-shield]
+![Java][java-shield]
+![Apache Maven][maven-shield]
 
 <!-- EXAMPLE -->
 
@@ -22,8 +23,8 @@ avimax37@gmail.com
 
 Output:
 ```
-Your username is: avimax37
-Your domain is: gmail.com
+Your username is:  avimax37
+Your domain is:  gmail.com
 ```
 
 Here we got **`avimax37`** as username and **`gmail.com`** as domain.
@@ -32,13 +33,17 @@ Here we got **`avimax37`** as username and **`gmail.com`** as domain.
 
 ## Installation
 
-Use the link to download Python.
+Use the link to download a Java 17 JDK, for example Eclipse Temurin. Any OpenJDK 17 or later works.
 
-[![Python][python-shield]][python-url]
+[![Java][java-shield]][java-url]
 
-Use the link to download PyCharm.
+Maven does not need to be installed. The Maven Wrapper in this repository (`mvnw`) downloads Apache Maven 3.10.3 on first use, so the first build needs access to Maven Central or a mirror of it.
 
-[![PyCharm][pycharm-shield]][pycharm-url]
+[![Apache Maven][maven-shield]][maven-url]
+
+Use the link to download IntelliJ IDEA.
+
+[![IntelliJ IDEA][intellij-shield]][intellij-url]
 
 Use the link to download Visual Studio Code.
 
@@ -48,72 +53,92 @@ Use the link to download Visual Studio Code.
 
 ## Usage
 
-Open Command Prompt or Windows PowerShell to start.
+Open a terminal, Command Prompt or Windows PowerShell in the project folder.
 
-```python
-# get into python mode
-python
+Build the project and run its tests:
 
-# create a python script
-hello.py
-print("Hello World")
+```bash
+# macOS and Linux
+./mvnw verify
 
-# go to the file path
-cd <file path>
-
-# run the script
-python hello.py
+# Windows
+.\mvnw.cmd verify
 ```
 
-VS Code or PyCharm can also be used.
+Run the tool and type an email address at the prompt:
+
+```bash
+java -jar target/email-slicer.jar
+```
+
+The address can also be piped in:
+
+```bash
+echo "avimax37@gmail.com" | java -jar target/email-slicer.jar
+```
+
+The tool reads only the first line of input and ignores command-line arguments. It exits with status `0` after printing a result, including for an address without `@`. It exits with status `1` and prints a message to standard error if there is no input, the input is not valid UTF-8, it cannot be read, or the output cannot be written.
+
+**Note for Windows:** input and output are always UTF-8. A console that uses a legacy code page can garble non-ASCII characters; switching it to UTF-8 (for example with `chcp 65001`) may help. ASCII addresses are not affected.
+
+VS Code or IntelliJ IDEA can also be used.
 
 <!-- CODE -->
 
 ## Code
 
+The source is in `src/main/java/io/github/avimax37/emailslicer/`. `Cli` handles the console and `Slicer` does the slicing.
+
 So at first we are going to ask the user to enter the email that is to be sliced.
 
-```python
-print("Please enter your Email Id:")
-email = input().strip()
+```java
+console.println("Please enter your Email Id:");
+console.flush();
 ```
 
-Here, as usual, we are making use of the **`input()`** function to get the input from the user in form of a string. We will store this input string in **`email`** variable.
+The **`flush()`** call makes sure the prompt is visible before the program waits for input. We then read the bytes of the first line, up to the newline or the end of the input, and decode them as UTF-8.
 
-Also we are making use of the **`strip()`** function. **`strip()`** function will remove any additional & unwanted spacing on both sides of the input string. So that we can make sure that we have only the email in the input and not any unwanted spaces.
-
-```python
-if email.find("@") != -1:
+```java
+Optional<byte[]> bytes = readFirstLine(in);
+line = decodeUtf8(bytes.get());
 ```
 
-Here we are checking if the input string contains **`@`** or not. If it contains **`@`**, then it is considered as a valid email id and we move to the next step, which is slicing the email.
+Next, **`trimWhitespace()`** removes any additional & unwanted spacing on both sides of the input string, so that we only have the email and not any unwanted spaces. This includes non-breaking spaces, which are common in pasted addresses and which Java's `strip()` and `trim()` keep.
 
-```python
-username = email[:email.index("@")]
-domain = email[email.index("@") + 1:]
+```java
+Optional<Slicer.Address> address = Slicer.slice(trimWhitespace(line));
+```
+
+**`Slicer.slice()`** checks if the input string contains **`@`** or not. If it contains **`@`**, then it is considered as a valid email id and it is sliced at the first **`@`**.
+
+```java
+int at = email.indexOf('@');
+if (at < 0) {
+    return Optional.empty();
+}
+return Optional.of(new Address(email.substring(0, at), email.substring(at + 1)));
 ```
 
 Now, we print the **`username`** and **`domain`** to show the result.
 
-```python
-print("Your username is: ", username)
-print("Your domain is: ", domain)
+```java
+console.println("Your username is:  " + address.get().username());
+console.println("Your domain is:  " + address.get().domain());
 ```
 
-If the input string does not contain **`@`**, then it is considered as an invalid email id and we get out of the loop with a warning message.
+If the input string does not contain **`@`**, then it is considered as an invalid email id and the program prints a warning message.
 
-```python
-else:
-     print("Please enter a valid Email Id.")
+```java
+console.println("Please enter a valid Email Id.");
 ```
 
 <!-- LOGIC -->
 
 ## Logic
 
-Let's consider the input is **`avimax37@gmail.com`**, so when we write **`email[email.index("@"):]`**, our **`index()`** function will interpret it as **`email[:8]`** as our **`@`** is located at index **8**. Now **`email[:8]`** knows that **`@`** is located at index **8**, so now it will keep the part before index **8** and discard the rest. It will store the stripped value in **`username`**.
+Let's consider the input is **`avimax37@gmail.com`**. The **`indexOf('@')`** method finds that **`@`** is located at index **8**. So **`email.substring(0, 8)`** keeps the part before index **8** and discards the rest. This part is the **`username`**.
 
-This exact same process is followed for **`domain`** also.
+The **`domain`** is found in the same way: **`email.substring(9)`** keeps everything after the **`@`**.
 
 <!-- LICENSE -->
 
@@ -138,11 +163,14 @@ Avinaba Bera
 
 <!-- MARKDOWNS -->
 
-[python-shield]: https://img.shields.io/badge/python-3670A0?style=for-the-badge&logo=python&logoColor=ffdd54
-[python-url]: https://www.python.org/downloads
+[java-shield]: https://img.shields.io/badge/java-17-%23ED8B00.svg?style=for-the-badge&logo=openjdk&logoColor=white
+[java-url]: https://adoptium.net/temurin/releases/?version=17
 
-[pycharm-shield]: https://img.shields.io/badge/pycharm-143?style=for-the-badge&logo=pycharm&logoColor=black&color=black&labelColor=green
-[pycharm-url]: https://www.jetbrains.com/pycharm/download/#section=windows
+[maven-shield]: https://img.shields.io/badge/Apache%20Maven-C71A36?style=for-the-badge&logo=Apache%20Maven&logoColor=white
+[maven-url]: https://maven.apache.org
+
+[intellij-shield]: https://img.shields.io/badge/IntelliJ%20IDEA-000000.svg?style=for-the-badge&logo=intellij-idea&logoColor=white
+[intellij-url]: https://www.jetbrains.com/idea/download
 
 [visual studio code-shield]: https://img.shields.io/badge/Visual%20Studio%20Code-0078d7.svg?style=for-the-badge&logo=visual-studio-code&logoColor=white
 [visual studio code-url]: https://code.visualstudio.com/download
