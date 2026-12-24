@@ -20,10 +20,11 @@ public final class Cli {
     private static final int EXIT_ERROR = 1;
 
     /**
-     * The characters Python's {@code str.strip()} removes. Java's {@code strip()}
-     * and {@code trim()} use different sets, so neither can be used here.
+     * The characters trimmed from both ends of the input, including non-breaking
+     * spaces. Java's {@code strip()} and {@code trim()} use different sets, so
+     * neither can be used here.
      */
-    private static final String PYTHON_WHITESPACE =
+    private static final String WHITESPACE =
             "\t\n\u000B\f\r"
                     + "\u001C\u001D\u001E\u001F "
                     + "\u0085\u00A0\u1680"
@@ -71,9 +72,9 @@ public final class Cli {
             return fail(err, "Error: could not read input: " + e.getMessage());
         }
 
-        Optional<Slicer.Address> address = Slicer.slice(stripPythonWhitespace(line));
+        Optional<Slicer.Address> address = Slicer.slice(trimWhitespace(line));
         if (address.isPresent()) {
-            // Two spaces: Python's print() adds one after the trailing space in the label.
+            // The two spaces after the colon are part of the expected output.
             console.println("Your username is:  " + address.get().username());
             console.println("Your domain is:  " + address.get().domain());
         } else {
@@ -83,22 +84,22 @@ public final class Cli {
         return EXIT_OK;
     }
 
-    /** Removes leading and trailing characters that Python considers whitespace. */
-    static String stripPythonWhitespace(String text) {
+    /** Removes leading and trailing characters found in {@code WHITESPACE}. */
+    static String trimWhitespace(String text) {
         int start = 0;
         int end = text.length();
-        while (start < end && isPythonWhitespace(text.charAt(start))) {
+        while (start < end && isWhitespace(text.charAt(start))) {
             start++;
         }
-        while (end > start && isPythonWhitespace(text.charAt(end - 1))) {
+        while (end > start && isWhitespace(text.charAt(end - 1))) {
             end--;
         }
         return text.substring(start, end);
     }
 
-    /** All of Python's whitespace is in the BMP, so testing single chars is enough. */
-    static boolean isPythonWhitespace(int codePoint) {
-        return PYTHON_WHITESPACE.indexOf(codePoint) >= 0;
+    /** Every trimmed character is in the BMP, so testing single chars is enough. */
+    static boolean isWhitespace(int codePoint) {
+        return WHITESPACE.indexOf(codePoint) >= 0;
     }
 
     /**

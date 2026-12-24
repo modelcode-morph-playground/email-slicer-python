@@ -21,9 +21,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Expected output was captured from the original {@code emailSlicer.py} under
- * {@code LC_ALL=C.UTF-8}. The intentional differences are the stderr text at
- * end of stream and the rejection of invalid UTF-8.
+ * Expected output is the reference behaviour of the tool, byte for byte. Input
+ * that is not valid UTF-8 is rejected whatever the locale.
  */
 class CliTest {
 
@@ -34,7 +33,7 @@ class CliTest {
     private static final String NO_INPUT_ERROR = "Error: no input (end of stream).";
     private static final String UTF8_ERROR = "Error: input is not valid UTF-8.";
 
-    /** Every Python whitespace character once, as captured in the reference run. */
+    /** Every trimmed character except the line feed, once each, as UTF-8. */
     private static final String REFERENCE_PADDING_HEX =
             "090b0c0d1c1d1e1f20c285c2a0e19a80e28080e28081e28082e28083e28084e28085"
                     + "e28086e28087e28088e28089e2808ae280a8e280a9e280afe2819fe38080";
@@ -63,7 +62,7 @@ class CliTest {
                 arguments("only the first line", utf8("a@b\nc@d\n"), "a", "b"),
                 arguments("invalid UTF-8 on the second line", hex("6140620aff0a"), "a", "b"),
                 arguments("truncated UTF-8 on the second line", hex("6140620ac3"), "a", "b"),
-                arguments("all Python whitespace",
+                arguments("all trimmed whitespace",
                         hex(REFERENCE_PADDING_HEX + "614062" + REFERENCE_PADDING_HEX + "0a"),
                         "a", "b"));
     }
@@ -123,11 +122,11 @@ class CliTest {
         0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x001C, 0x001D, 0x001E, 0x001F, 0x0020,
         0x0085, 0x00A0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006,
         0x2007, 0x2008, 0x2009, 0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000})
-    void trimsEveryPythonWhitespaceCharacter(int codePoint) {
+    void trimsEveryWhitespaceCharacter(int codePoint) {
         String space = Character.toString(codePoint);
 
-        assertEquals("a@b", Cli.stripPythonWhitespace(space + space + "a@b" + space + space));
-        assertEquals("", Cli.stripPythonWhitespace(space));
+        assertEquals("a@b", Cli.trimWhitespace(space + space + "a@b" + space + space));
+        assertEquals("", Cli.trimWhitespace(space));
         // A line feed ends the input line, so it cannot lead an address through run().
         if (codePoint != '\n') {
             assertSplit(utf8(space + "a@b" + space + "\n"), "a", "b");
@@ -139,15 +138,15 @@ class CliTest {
         0x0000, 0x0008, 0x000E, 0x001B, 0x0021, 0x0084, 0x0086, 0x009F, 0x00A1, 0x167F,
         0x1681, 0x180E, 0x1FFF, 0x200B, 0x2027, 0x202A, 0x202E, 0x2030, 0x205E, 0x2060,
         0x2FFF, 0x3001, 0xFEFF})
-    void keepsCharactersPythonDoesNotTrim(int codePoint) {
+    void keepsOtherCharacters(int codePoint) {
         String other = Character.toString(codePoint);
 
-        assertEquals(other + "a@b" + other, Cli.stripPythonWhitespace(other + "a@b" + other));
+        assertEquals(other + "a@b" + other, Cli.trimWhitespace(other + "a@b" + other));
         assertSplit(utf8(other + "a@b" + other + "\n"), other + "a", "b" + other);
     }
 
     @Test
-    void whitespaceSetIsExactlyPythons() {
+    void whitespaceSetIsExact() {
         int[] expected = Stream.of(
                         IntStream.rangeClosed(0x0009, 0x000D),
                         IntStream.rangeClosed(0x001C, 0x0020),
@@ -158,7 +157,7 @@ class CliTest {
                 .toArray();
 
         int[] actual = IntStream.rangeClosed(0, Character.MAX_CODE_POINT)
-                .filter(Cli::isPythonWhitespace)
+                .filter(Cli::isWhitespace)
                 .toArray();
 
         assertArrayEquals(expected, actual);
